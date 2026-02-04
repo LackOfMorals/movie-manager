@@ -53,14 +53,14 @@ export const graphqlClient = new GraphQLClient(
 
 We are using GraphQLClient from graphql-request, a simple & lightweight GraphQL client, to work with the Neo4j GraphQL DataAPI.  There are others available , such as Apollo Client and Strawberry Shake from Chilli Cream.    
 
-If you are looking for more information for graphql-request, now known as Graffle, you can find it here [Graffle website](https://graffle.js.org/)
+If you are looking for more information for graphql-request from Graffle you can find it here [Graffle website](https://graffle.js.org/guides/)
 
 You will notice that our headers do not contain an authorization key / value pair.  This is because the Neo4j DataAPI GraphQL endpoint expects to have a header key  **x-api-key** that contains an API Key for authentication. This is found in the download file from creating the DataAPI GraphQL endpoint. 
 
 
 ## React Query
 
-To use GraphQLClient for GraphQL queries and mutations, we will use react-query from [Tanstack](https://tanstack.com/query/latest).  This is a popular tool that provides a number of capabilities that we will use throughout this project. Of particular interest is the ability to invalidate the results of a query causing the query to be run again.  We will take advantage of this to refresh the page after making a change.  
+To use GraphQLClient for GraphQL queries and mutations, we will use react-query from [Tanstack](https://tanstack.com/query/latest).  This is a popular tool that provides a number of capabilities that we will use throughout this project, one of which allows us to refresh the page after making a change.  
 
 You can see how React Query fits in by looking at this code snip from ```src/main.tsx```
 
@@ -90,9 +90,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 ```
 
 
-## Define Your Type Definitions
+## Our Type Definitions
 
-As we are using TypeScript, we will need to define types that match our data structure. 
+As we are using TypeScript, we will need to have types that match our data structure. 
 
 In ```src/types/movie.ts``` we see two types, one for Person and another for Movie. 
 
@@ -137,10 +137,10 @@ type Person @node {
     wroteMovies: [Movie!]! @relationship(type: "WROTE", direction: OUT)
 }
 ```
-You can see that they are similar - the properties are almost identical.  Because of this, there are tools that will generate types for use with TypeScript , from a GraphQL schema. 
+You can see that they are similar - the properties are almost identical - which makes creation of TypeScript types a bit easier to do. 
 
 
-## Getting a list of movies
+## Getting A List Of Movies
 
 ```src/graphql/operations.ts``` holds our first GraphQL query. 
 
@@ -174,7 +174,35 @@ Let's break down what this query does:
 
 Executing this query results in a JSON document that will hold each movie, who acted in it and the directors. 
 
-Now we need to show this in the Web Application.
+> ***Note***
+> Although not used here it would be recommended to use pagination when a query returns multiple records. With GraphQL, we use `limit` and `offset` to do this. Lets take an example of retrieving information about Movies only with 10 entries per page.  The first page is obtained using
+> ```graphql
+>query GetMovies {
+>    movies(limit:10) {
+>      title
+>      released
+>      tagline
+>    }
+>  }
+>```
+>Then, on subsequent calls, we include `offset` and increment it by 10 each time (as each page has 10 records).  
+>
+>For the second page
+>```graphql
+>query GetMovies {
+>    movies(limit:10, offset:10) {
+>      title
+>      released
+>      tagline
+>    }
+>  }
+>```
+>
+>The third page would use `movies(offset:20, limit:10 )`
+>
+
+
+
 
 ## Movie List Component
 
@@ -192,10 +220,10 @@ export function MovieList() {
   });
 ```
 
-The results are held in ```data.movie``` and are shown by taking advantage of  ```.map```
+The results are held in `data.movie` and are shown by taking advantage of  `.map`
 
 ```typescript
-        {data.movies.map((movie) => (
+{data.movies.map((movie) => (
           <div key={movie.title} className="bg-white border border-gray-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow">
             <h3 className="text-xl font-semibold text-gray-900 mb-2">{movie.title}</h3>
             <p className="text-gray-600 mb-1">{movie.released}</p>
@@ -215,23 +243,21 @@ The results are held in ```data.movie``` and are shown by taking advantage of  `
               </div>
             )}
 ```
-You will notice that there are checks, ```.length > 0 ```, to show  actors or directors if they exist rather than having a blank space. 
 
 
-
-### More on useQuery()
+### More On useQuery()
 
 The `useQuery` hook does several things:
 
-- **`queryKey`**: A unique identifier for this query (enables caching)
-- **`queryFn`**: The function that fetches the data
+- **queryKey**: A unique identifier for this query (enables caching)
+- **queryFn**: The function that fetches the data
 - **Automatic states**: Provides `isLoading`, `error`, and `data` states
 - **Automatic caching**: Results are cached for efficient re-fetching ( this is what we invalidate to refresh the page after the data has been changed )
 - **Background updates**: Can refresh data automatically
 
 
 
-## Showing the Movies - App component
+## Showing The Movies - App component
 
 Making use of this new component is achieved by wiring it up into ```/src/App.tsx```.  
 
@@ -278,11 +304,7 @@ You should see:
 
 ## Extras
 
-Before moving on, try modifying the query to filter the result
-
-1. Return only the Matrix series
-2. Show only the Movies directed by Rob Reiner
-
+Before moving on, try implmentation pagination to show only 5 movies per page. 
 
 
 You will find the [Neo4j GraphQL library reference on Filtering ](https://neo4j.com/docs/graphql/current/filtering/) useful for this

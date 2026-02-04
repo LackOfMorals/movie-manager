@@ -8,15 +8,58 @@ The real power of a graph database lies in relationships. In this chapter, we wi
 > And then move into this chapter
 > - ```cd movie-manager/chapter6```
 
-## Understanding Graph Relationships
+## Neo4j Graph Relationships In GraphQL
 
 In Neo4j, relationships connect nodes and have:
 - A **type** (e.g., ACTED_IN, DIRECTED)
 - A **direction** (from one node to another)
 - Optional **properties** (e.g., roles: ["Neo"])
 
-In GraphQL, we manage relationships using `connect` and `disconnect` operations:
+To use these with Neo4j GraphQL, we write them in our Type Definition file using `@relationship` and `direction` to show if the relationship is outbound or inbound. A relationship can also have properties. 
 
+Looking at our the definition for a Movie, we see several relationships that represent people who are actors, directors, reviewers, produceers, and writers . 
+
+Lets look at one of these for actors who were in a Movie:
+
+```graphql
+    peopleActedIn: [Person!]! @relationship(type: "ACTED_IN", direction: IN, properties: "ActedInProperties")
+```
+
+- The relationship will be referred to using `peopleActedIn` 
+- There are one or more connections to Person. As there is !, this is an optional relationship
+- It has the type ACTED_IN which matches what you will find in Neo4j Graph Database
+- The relationship is incoming i.e from a person to the movie
+- The relationship has a properties, as defined in ActedInProperties
+
+Looking further in the Type Definitions, we can see ActedInProperties is defined as
+
+```graphql
+type ActedInProperties @relationshipProperties {
+    roles: [String!]!
+}
+```
+This relationship contains a `role` properties that can have one or more values.  Again the use of ! makes this optional. 
+
+More information on relationships is available in the [documentation](https://neo4j.com/docs/graphql/current/types/relationships/)
+
+## Managing Relationships
+
+In GraphQL, we mostly manage relationships between existing nodes using `connect` and `disconnect` operations.  For scenarios where the nodes do not yet exist, are being updated or deleted,  `create`, `update` and `delete` operations are available.  For information on those, see [Mutations](https://neo4j.com/docs/graphql/current/mutations/) in the documentation. 
+
+For now, with our web application, we will look at `connect` and `disconnect`. 
+
+The `connect` operation creates a relationship:
+- Finds the specified nodes (movie and person)
+- Creates a relationship between them
+- Doesn't fail if the relationship already exists
+
+The `disconnect` operation removes a relationship:
+- Finds the specified nodes
+- Removes the relationship between them
+- Leaves both nodes in the database
+
+
+### Connect 
 ```graphql
 # Connect an actor to a movie
 mutation AssignActor($movieTitle: String!, $actorName: String!) {
@@ -46,7 +89,8 @@ mutation AssignActor($movieTitle: String!, $actorName: String!) {
 - Like any other **mutation**, we always return fields; the movie and the name of the actor
 
 
-## Disconnect an actor from a movie
+### Disconnect
+
 The GraphQL statement to remove an actor from a movie is very similar to that used to assign them.  This time we use **disconnect**
 
 ```graphql
@@ -71,20 +115,11 @@ mutation RemoveActor($movieTitle: String!, $actorName: String!) {
 }
 ```
 
+- **Filter** for a particular movie `where: { title: { eq: $movieTitle } }`
+- We locate the  **peopleActedIn** relationship to remove using `where: { node: { name: { eq: $actorName } } }`
+- **disconnect** removes the relationship to the actor
+- Like any other **mutation**, we always return fields; the movie with any remaining actors
 
-- We **find** the actor by using `where: { node: { name: { eq: $actorName } } }`
-
-## Understanding Connect vs Disconnect
-
-The `connect` operation creates a relationship:
-- Finds the specified nodes (movie and person)
-- Creates a relationship between them
-- Doesn't fail if the relationship already exists
-
-The `disconnect` operation removes a relationship:
-- Finds the specified nodes
-- Removes the relationship between them
-- Leaves both nodes in the database
 
 
 ## Relationship Mutations
@@ -95,10 +130,6 @@ In `src/graphql/operations.ts` there are four mutations to allow for the additio
 - ASSIGN_DIRECTOR
 - REMOVE_ACTOR
 - REMOVE_DIRECTOR
-
-We already looked at the GraphQL for managing actors relationships and you may expect directors are dealt with in an identical fashion.  And they _almost_ are. 
-
-You may have expected connecting a director would contain `edge: { roles: "director" }` as we connect an actor with `edge: { roles: "actor" }`.  In our Neo4j Graph, the relationship `ACTED_IN` has a property `roles` .  In our application, to keep things simple,  we're setting this to be `actor` rather than capture the actual role they played in the movie and use that.
 
 ## Relationship Manager Component
 
@@ -115,7 +146,6 @@ import {
 } from '../graphql/operations';
 ```
 
-
 Each relationship type (actor, director) needs separate add/remove mutations. This is typical for graph databases where relationships are first-class citizens.
 
 ### Fetching available people
@@ -127,10 +157,15 @@ const { data: peopleData, isLoading: peopleLoading } = useQuery({
 });
 ```
 
+> ***`limit`*** We discussed this previously when using pagination. `limit` is being used in this case to cap the number of people being returned and not overwhelm the dropdown.  This UX could be improved to handle cases with more than 200 results. 
+
 A query populates the dropdown with people who can be assigned. This runs independently of the mutations.
 
-### Parallel mutation setup
+### Async Mutations 
 
+The UX provides for modifying a movies actors or directors.  Rather than have the UI freeze whilst any changes are made to the graph in Neo4j, we use async functions.  These allow for these requests to take place in the background without blocking the UI.  This is a common React pattern when working with external services like databases, APIs etc.. as these take time to complete and you don't want to block the UI whilst waiting for them to complete. 
+
+Here's the two mutations that are used asynchronously to add an actor or director. 
 ```javascript
 const assignActorMutation = useMutation({
   mutationFn: async (variables: { movieTitle: string; actorName: string }) =>
@@ -146,6 +181,7 @@ const assignDirectorMutation = useMutation({
 ```
 
 Each mutation has slightly different variable shapes — actors use actorName, directors use directorName. This matches how the underlying GraphQL mutations are defined (connecting to different relationship types in the schema).
+
 
 ### Conditional mutation dispatch
 
@@ -225,7 +261,6 @@ Try managing relationships:
 ✅ Building complex UI for relationship management  
 ✅ Preventing duplicate relationships  
 ✅ Working with nested mutations  
-✅ Filtering available options based on existing data
 
 ## Extra
 

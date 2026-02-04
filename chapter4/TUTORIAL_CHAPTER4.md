@@ -62,27 +62,6 @@ movies {
 ```
 Returns the updated movie's fields so we can update the UI if needed e.g showing the user what has changed.  As with creating a new movie, we will need a TypeScript type  to store this response.  This is found in `/src/types/movie.ts` - `UpdateMovieResponse` 
 
-### Something to watch for
-
-We have used title as the unique identifier for a movie.  Beyond our sample data set, these are not necessarily unique.  Since `where` matches by title this could update multiple movies if duplicates exist. In production, you'd typically filter by a unique identifier (like an ID field) rather than title:
-
-```graphql
-where: {id: {eq: $id}}
-```
-
-Example usage:
-
-```javascript
-updateMovie({ 
-  variables: { 
-    title: "The Matrix",
-    tagline: "Free your mind",
-    released: 1999
-  } 
-});
-```
-
-This is also why our Movie Manager application does not allow an existing Movie Title to be changed.  To do so risks a collision with an existing one so we would need a mechanism to deal with it or use something different as a unique id. 
 
 ## The Movie Form
 
